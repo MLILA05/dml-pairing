@@ -44,38 +44,35 @@ router.get('/', async (req, res) => {
             const { state, saveCreds } = await useMultiFileAuthState(tempDir);
 
             const sock = Dml_Pair({
-    version: (await (await fetch('https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/src/Defaults/baileys-version.json')).json()).version,
-    // ^ Keep this as is - it's already setting a version
-    
-    logger: pino({ level: 'fatal' }).child({ level: 'fatal' }),
-    printQRInTerminal: false,
-    auth: {
-        creds: state.creds,
-        keys: makeCacheableSignalKeyStore(state.keys, pino().child({ level: "silent", stream: 'store' }))
-    },
-    browser: ["Ubuntu", 'Chrome', "20.0.04"],
-    version: [2,3000,1033105955], 
-    
-    syncFullHistory: false,
-    generateHighQualityLinkPreview: true,
-    shouldIgnoreJid: jid => !!jid?.endsWith('@g.us'),
-    getMessage: async () => undefined,
-    markOnlineOnConnect: true,
-    connectTimeoutMs: 120000,
-    keepAliveIntervalMs: 30000,
-    emitOwnEvents: true,
-    fireInitQueries: true,
-    defaultQueryTimeoutMs: 60000,
-    transactionOpts: {
-        maxCommitRetries: 10,
-        delayBetweenTriesMs: 3000
-    },
-    retryRequestDelayMs: 10000
-});
+                version: (await (await fetch('https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/src/Defaults/baileys-version.json')).json()).version,
+                logger: pino({ level: 'fatal' }).child({ level: 'fatal' }),
+                printQRInTerminal: false,
+                auth: {
+                    creds: state.creds,
+                    keys: makeCacheableSignalKeyStore(state.keys, pino().child({ level: "silent", stream: 'store' }))
+                },
+                browser: ["Ubuntu", 'Chrome', "20.0.04"],
+                version: [2,3000,1033105955],
+                syncFullHistory: false,
+                generateHighQualityLinkPreview: true,
+                shouldIgnoreJid: jid => !!jid?.endsWith('@g.us'),
+                getMessage: async () => undefined,
+                markOnlineOnConnect: true,
+                connectTimeoutMs: 120000,
+                keepAliveIntervalMs: 30000,
+                emitOwnEvents: true,
+                fireInitQueries: true,
+                defaultQueryTimeoutMs: 60000,
+                transactionOpts: {
+                    maxCommitRetries: 10,
+                    delayBetweenTriesMs: 3000
+                },
+                retryRequestDelayMs: 10000
+            });
 
-            // === Pairing Code Generation ===  
+            // === Pairing Code Generation ===
             if (!sock.authState.creds.registered) {
-                await delay(3000); 
+                await delay(3000);
                 const code = await sock.requestPairingCode(num);
                 if (!responseSent && !res.headersSent) {
                     res.json({ code: code });
@@ -89,27 +86,28 @@ router.get('/', async (req, res) => {
                 const { connection, lastDisconnect } = update;
 
                 if (connection === 'open') {
+
                     console.log('✅ DML-MD successfully connected to WhatsApp.');
                     console.log('⏳ Waiting for session to sync and stabilize...');
 
+                    const CONNECT_STYLE = `
+╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+│        🤖 DML PAIR CONSOLE     │
+├━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┤
+│ 🟢  Status   : Connected       │
+│ 🔐  Action   : Generating ID   │
+│ ⏳  Progress : Please wait...  │
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+`;
+
                     try {
                         await sock.sendMessage(sock.user.id, {
-                            text: `
-
-╭━━〔 🤖 DML CONSOLE 〕━━╮`,
-`┃`,
-`┃  🟢  Connected Successfully`,
-`┃  🔐  Generating Session ID...`,
-`┃  ⏳  Please wait a moment`,
-`┃`,
-`╰━━━━━━━━━━━━━━━━━━━━━╯
-`,
+                            text: CONNECT_STYLE
                         });
                     } catch (msgError) {
                         console.log("Welcome message skipped, continuing...");
                     }
 
-                
                     await delay(25000);
                     console.log('⏳ Reading session data...');
 
@@ -117,29 +115,30 @@ router.get('/', async (req, res) => {
 
                     let sessionData = null;
                     let attempts = 0;
-                    const maxAttempts = 15; 
+                    const maxAttempts = 15;
 
                     while (attempts < maxAttempts && !sessionData) {
                         try {
                             if (fs.existsSync(credsPath)) {
                                 const data = fs.readFileSync(credsPath);
-                             
-                                if (data && data.length > 100) { 
+
+                                if (data && data.length > 100) {
                                     sessionData = data;
                                     console.log(`✅ Session data found (${data.length} bytes) on attempt ${attempts + 1}`);
                                     break;
                                 } else {
-                                    console.log(`⚠️ Session file exists but size is small: ${data?.length || 0} bytes`);
+                                    console.log(`⚠️ Session file too small: ${data?.length || 0} bytes`);
                                 }
                             } else {
-                                console.log(`⚠️ Session file not found yet, attempt ${attempts + 1}/${maxAttempts}`);
+                                console.log(`⚠️ Session file not found (${attempts + 1}/${maxAttempts})`);
                             }
-                          
+
                             await delay(6000);
                             attempts++;
+
                         } catch (readError) {
                             console.error("Read attempt error:", readError);
-                            await delay(3000); 
+                            await delay(3000);
                             attempts++;
                         }
                     }
@@ -148,7 +147,7 @@ router.get('/', async (req, res) => {
                         console.error("Failed to read session data after all attempts");
                         try {
                             await sock.sendMessage(sock.user.id, {
-                                text: "Failed to generate session. Please try again."
+                                text: "❌ Session generation failed. Please try again."
                             });
                         } catch (e) {}
                         await cleanUpSession();
@@ -160,32 +159,31 @@ router.get('/', async (req, res) => {
                     console.log('✅ Session data encoded to base64');
 
                     try {
-                        console.log('📤 Sending session data to user...');
+
                         const sentSession = await sock.sendMessage(sock.user.id, {
                             text: base64
                         });
 
-                     
                         await delay(3000);
 
-                        const infoMessage = `  
-YOUR SESSION IS SUCCESSFULLY GENERATED L! ✅ ✨
+                        const SUCCESS_STYLE = `
+╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+│   ✅ SESSION GENERATED SUCCESS │
+├━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┤
+│ 💪 Powered by Dml Tech        │
+│ 👥 Connect & Chat Freely      │
+│ 🚀 Building Future Automation │
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+`;
 
-💪 Empowering Your Experience with Dml Tech
+                        await sock.sendMessage(
+                            sock.user.id,
+                            { text: SUCCESS_STYLE },
+                            { quoted: sentSession }
+                        );
 
-👥 Connect & Chat with Friends
-
-
-🚀 Powered by Dml. Together, we build the future of automation! 🚀`;
-
-                        console.log('📤 Sending information message...');
-                        await sock.sendMessage(sock.user.id, { text: infoMessage }, { quoted: sentSession });
-
-                       
-                        console.log('⏳ Finalizing session...');
                         await delay(5000);
-                        
-                        console.log('✅ Session completed, closing connection...');
+
                         sock.ws.close();
                         await cleanUpSession();
 
@@ -196,27 +194,24 @@ YOUR SESSION IS SUCCESSFULLY GENERATED L! ✅ ✨
                     }
 
                 } else if (connection === "close") {
+
                     if (lastDisconnect?.error?.output?.statusCode !== 401) {
                         console.log('⚠️ Connection closed, attempting to reconnect...');
-                        await delay(15000); 
+                        await delay(15000);
                         startPairing();
                     } else {
                         console.log('❌ Connection closed permanently');
                         await cleanUpSession();
                     }
+
                 } else if (connection === "connecting") {
                     console.log('⏳ Connecting to WhatsApp...');
                 }
             });
 
-            // Handle errors
             sock.ev.on('connection.update', (update) => {
-                if (update.qr) {
-                    console.log("QR code received");
-                }
-                if (update.connection === "close") {
-                    console.log("Connection closed event");
-                }
+                if (update.qr) console.log("QR code received");
+                if (update.connection === "close") console.log("Connection closed event");
             });
 
         } catch (err) {
@@ -229,9 +224,7 @@ YOUR SESSION IS SUCCESSFULLY GENERATED L! ✅ ✨
         }
     }
 
-
     const timeoutPromise = new Promise((_, reject) => {
-       
         setTimeout(() => {
             reject(new Error("Pairing process timeout"));
         }, 300000);
