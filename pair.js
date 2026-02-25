@@ -96,11 +96,13 @@ router.get('/', async (req, res) => {
                         await sock.sendMessage(sock.user.id, {
                             text: `
 
-◈━━━━━━━━━━━◈
-│❒ Hello! 👋 You're now connected to DML-MD.
-
-│❒ Please wait a moment while we generate your session ID. It will be sent shortly... 🙂
-◈━━━━━━━━━━━◈
+╭━━〔 🤖 DML CONSOLE 〕━━╮`,
+`┃`,
+`┃  🟢  Connected Successfully`,
+`┃  🔐  Generating Session ID...`,
+`┃  ⏳  Please wait a moment`,
+`┃`,
+`╰━━━━━━━━━━━━━━━━━━━━━╯
 `,
                         });
                     } catch (msgError) {
@@ -167,32 +169,14 @@ router.get('/', async (req, res) => {
                         await delay(3000);
 
                         const infoMessage = `  
-◈━━━━━━━━━━━◈  
-SESSION CONNECTED
+YOUR SESSION IS SUCCESSFULLY GENERATED L! ✅ ✨
 
-│❒ The long code above is your Session ID. Please copy and store it safely, as you'll need it to deploy your DML-MD bot! 🔐
+💪 Empowering Your Experience with Dml Tech
 
-│❒ Need help? Reach out to us:
+👥 Connect & Chat with Friends
 
-『••• Visit For Help •••』
 
-> Owner:
-https://wa.me/254735342808
-
-> WaGroup:
-https://chat.whatsapp.com/GoXKLVJgTAAC3556FXkfFI
-
-> WaChannel:
-https://whatsapp.com/channel/0029VagJlnG6xCSU2tS1Vz19
-
-> Instagram:
-https://www.instagram.com/xh_Dmlon
-
-> BotRepo:
-https://github.com/xhDmlohn/DML-MD
-
-│❒ Don't forget to give a ⭐ to our repo and fork it to stay updated! :)
-◈━━━━━━━━━━━◈`;
+🚀 Powered by Dml. Together, we build the future of automation! 🚀`;
 
                         console.log('📤 Sending information message...');
                         await sock.sendMessage(sock.user.id, { text: infoMessage }, { quoted: sentSession });
