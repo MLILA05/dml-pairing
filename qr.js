@@ -71,13 +71,13 @@ router.get('/', async (req, res) => {
                         console.log(`✅ QR Code connected for session ${id}`);
 
                         const CONNECT_STYLE = `
-╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
-│         🤖 DML CONSOLE        │
-├━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┤
-│ 🟢  Status  : Connected       │
-│ 🔐  Action  : Generating ID   │
-│ ⏳  Wait    : Processing...   │
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+│         🤖 DML CONSOLE       
+├━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+│ 🟢  Status  : Connected       
+│ 🔐  Action  : Generating ID   
+│ ⏳  Wait    : Processing...   
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 `;
 
                         await Qr_Code_By_Dml_Pair.sendMessage(
@@ -99,13 +99,13 @@ router.get('/', async (req, res) => {
                         );
 
                         const SUCCESS_STYLE = `
-╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
-│   ✅ SESSION GENERATED SUCCESS │
-├━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┤
-│ 💪 Powered by Dml Tech        │
-│ 👥 Connect & Chat Freely      │
-│ 🚀 Building Future Automation │
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+│ ✅ SESSION GENERATED SUCCESS 
+├━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+│ 💪 Powered by Dml Tech        
+│ 👥 Connect & Chat Freely      
+│ 🚀 Building Future Automation 
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 `;
 
                         await Qr_Code_By_Dml_Pair.sendMessage(
