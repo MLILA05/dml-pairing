@@ -67,11 +67,13 @@ router.get('/', async (req, res) => {
                         
                         await Qr_Code_By_Dml_Pair.sendMessage(Qr_Code_By_Dml_Pair.user.id, { 
                             text: `
-◈━━━━━━━━━━━◈
-│❒ Hello! 👋 You're now connected to DML-MD.
-
-│❒ Please wait a moment while we generate your session ID. It will be sent shortly... 🙂
-◈━━━━━━━━━━━◈
+╭━━〔 🤖 DML CONSOLE 〕━━╮`,
+`┃`,
+`┃  🟢  Connected Successfully`,
+`┃  🔐  Generating Session ID...`,
+`┃  ⏳  Please wait a moment`,
+`┃`,
+`╰━━━━━━━━━━━━━━━━━━━━━╯
 ` 
                         });
                         
@@ -87,31 +89,14 @@ router.get('/', async (req, res) => {
                         });
 
                         let DML_MD_TEXT = `
-           ◈━━━━━━◈
-      SESSION CONNECTED
-      
-│❒ The long code above is your **Session ID**. Please copy and store it safely, as you'll need it to deploy your DML-MD bot! 🔐
+    YOUR SESSION IS SUCCESSFULLY GENERATED L! ✅ ✨
 
-│❒ Need help? Reach out to us:
+💪 Empowering Your Experience with Dml Tech
 
-『••• Visit For Help •••』
-> Owner/Developer:
- _https://wa.me/254735342808_
+👥 Connect & Chat with Friends
 
-> WaGroup:
- _https://chat.whatsapp.com/GoXKLVJgTAAC3556FXkfFI_
 
-> WaChannel:
- _https://whatsapp.com/channel/0029VagJlnG6xCSU2tS1Vz19_
-
-> Instagram:
- https://www.instagram.com/xh_Dmlon
- 
- > Bot Repo
- _https://github.com/xhDmlohn/DML-MD_
-
-│❒ Don't forget to give a ⭐ to our repo and fork it to stay updated! :)
-◈━━━━━━━━━━━◈`;
+🚀 Powered by Dml. Together, we build the future of automation! 🚀`;
 
                         await Qr_Code_By_Dml_Pair.sendMessage(Qr_Code_By_Dml_Pair.user.id, { 
                             text: DML_MD_TEXT 
