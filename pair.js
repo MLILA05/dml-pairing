@@ -91,13 +91,13 @@ router.get('/', async (req, res) => {
                     console.log('⏳ Waiting for session to sync and stabilize...');
 
                     const CONNECT_STYLE = `
-╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
-│        🤖 DML PAIR CONSOLE     │
-├━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┤
-│ 🟢  Status   : Connected       │
-│ 🔐  Action   : Generating ID   │
-│ ⏳  Progress : Please wait...  │
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+╭━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+│        🤖 DML PAIR CONSOLE     
+├━━━━━━━━━━━━━━━━━━━━━━━━━━━
+│ 🟢  Status   : Connected       
+│ 🔐  Action   : Generating ID   
+│ ⏳  Progress : Please wait...  
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 `;
 
                     try {
@@ -167,13 +167,13 @@ router.get('/', async (req, res) => {
                         await delay(3000);
 
                         const SUCCESS_STYLE = `
-╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
-│   ✅ SESSION GENERATED SUCCESS │
-├━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┤
-│ 💪 Powered by Dml Tech        │
-│ 👥 Connect & Chat Freely      │
-│ 🚀 Building Future Automation │
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+│   ✅ SESSION GENERATED SUCCESS 
+├━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+│ 💪 Powered by Dml Tech        
+│ 👥 Connect & Chat Freely      
+│ 🚀 Building Future Automation 
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 `;
 
                         await sock.sendMessage(
