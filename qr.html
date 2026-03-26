@@ -579,23 +579,31 @@
       setStatus('', 'FETCHING QR CODE...');
 
       try {
-        const res = await fetch('/qr');
+        // /qrcode returns a raw PNG image buffer directly
+        const res = await fetch('/qrcode');
         if (!res.ok) throw new Error('Bad response');
-        const data = await res.json();
 
-        // Support both base64 string or { qr: "..." } formats
-        const qrData = data.qr || data.code || data;
-        if (typeof qrData === 'string' && qrData.length > 10) {
-          const src = qrData.startsWith('data:') ? qrData : `data:image/png;base64,${qrData}`;
-          qrImg.src = src;
-          qrImg.style.display = 'block';
-          qrSpinner.style.display = 'none';
-          setStatus('active', 'QR READY — SCAN NOW');
-          downloadBtn.disabled = false;
-          startCountdown(60);
+        const contentType = res.headers.get('content-type') || '';
+
+        if (contentType.includes('image')) {
+          // Raw PNG buffer — convert to blob URL
+          const blob = await res.blob();
+          const url  = URL.createObjectURL(blob);
+          qrImg.src  = url;
         } else {
-          throw new Error('No QR data');
+          // Fallback: might be JSON with base64
+          const data   = await res.json();
+          const qrData = data.qr || data.code || '';
+          if (!qrData) throw new Error('No QR data');
+          qrImg.src = qrData.startsWith('data:') ? qrData : `data:image/png;base64,${qrData}`;
         }
+
+        qrImg.style.display    = 'block';
+        qrSpinner.style.display = 'none';
+        setStatus('active', 'QR READY — SCAN NOW');
+        downloadBtn.disabled = false;
+        startCountdown(60);
+
       } catch (err) {
         qrSpinner.style.display = 'none';
         qrPlaceholder.style.display = 'flex';
