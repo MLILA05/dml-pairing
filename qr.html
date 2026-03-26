@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DML-MD · QR Code</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --g: #00ff41;
+      --g-dim: #00b32c;
+      --g-glow: rgba(0,255,65,0.25);
+      --r: #ff2244;
+      --bg: #020c05;
+      --panel: rgba(0,255,65,0.04);
+      --border: rgba(0,255,65,0.18);
+      --text: #d4ffd6;
+      --muted: #4a7a50;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Rajdhani', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 90px 16px 80px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* BG LAYERS */
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0,255,65,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,65,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      transition: transform 0.1s ease;
+    }
+    .bg-vignette {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 30%, #000 100%);
+    }
+    .noise {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 200px 200px;
+    }
+    .scanline {
+      position: fixed; top: -4px; left: 0; right: 0; height: 4px;
+      z-index: 999; pointer-events: none;
+      background: linear-gradient(to bottom, transparent, rgba(0,255,65,0.08), transparent);
+      animation: scan 6s linear infinite;
+    }
+    @keyframes scan { 0%{ transform:translateY(0); } 100%{ transform:translateY(100vh); } }
+
+    /* HEADER */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; height: 62px;
+      background: rgba(2,12,5,0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+    .hdr-logo { display: flex; align-items: center; gap: 12px; }
+    .hdr-logo-img {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 1px solid var(--border);
+      box-shadow: 0 0 10px var(--g-glow);
+    }
+    .hdr-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 15px; font-weight: 900;
+      color: var(--g);
+      text-shadow: 0 0 8px var(--g-glow);
+      letter-spacing: 2px;
+    }
+    .hdr-right { display: flex; align-items: center; gap: 10px; }
+    .hdr-badge {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px; color: var(--muted); letter-spacing: 1px;
+      padding: 5px 10px;
+      border: 1px solid rgba(0,255,65,0.1);
+      border-radius: 2px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .hdr-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--g); box-shadow: 0 0 4px var(--g);
+      animation: blink 2s steps(1) infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+
+    /* WRAPPER */
+    .wrapper {
+      position: relative; z-index: 10;
+      width: 100%; max-width: 480px;
+      animation: rise 0.5s ease-out forwards;
+    }
+    @keyframes rise { from{opacity:0;transform:translateY(16px);} to{opacity:1;transform:translateY(0);} }
+
+    /* BREADCRUMB */
+    .breadcrumb {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px; color: var(--muted); letter-spacing: 2px;
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .breadcrumb a { color: var(--g); text-decoration: none; }
+    .breadcrumb a:hover { text-shadow: 0 0 6px var(--g); }
+
+    /* SECTION LABEL */
+    .section-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px; letter-spacing: 3px;
+      color: var(--muted); text-transform: uppercase;
+      margin-bottom: 8px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label::after {
+      content: ''; flex: 1; height: 1px;
+      background: linear-gradient(to right, var(--border), transparent);
+    }
+
+    /* PANEL */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 24px;
+      position: relative;
+      backdrop-filter: blur(4px);
+      margin-bottom: 14px;
+    }
+    .panel::before { content:''; position:absolute; top:-1px; left:-1px; width:20px; height:20px; border-top:2px solid var(--g); border-left:2px solid var(--g); }
+    .panel::after  { content:''; position:absolute; bottom:-1px; right:-1px; width:20px; height:20px; border-bottom:2px solid var(--g); border-right:2px solid var(--g); }
+
+    /* PAGE TITLE */
+    .page-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(18px,5vw,24px); font-weight: 900;
+      color: var(--g);
+      text-shadow: 0 0 10px var(--g-glow);
+      letter-spacing: 3px;
+      margin-bottom: 4px;
+      animation: flicker 8s steps(1) infinite;
+    }
+    @keyframes flicker { 0%,94%,96%,100%{opacity:1;} 95%{opacity:0.8;} }
+    .page-sub {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px; color: var(--muted); letter-spacing: 2px;
+      margin-bottom: 20px;
+    }
+
+    /* QR DISPLAY AREA */
+    .qr-wrap {
+      position: relative;
+      width: 220px; height: 220px;
+      margin: 0 auto 20px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Animated corner brackets around QR */
+    .qr-corner {
+      position: absolute;
+      width: 24px; height: 24px;
+      border-color: var(--g); border-style: solid;
+      animation: corner-pulse 2s ease-in-out infinite alternate;
+    }
+    @keyframes corner-pulse {
+      from { opacity: 0.5; } to { opacity: 1; box-shadow: 0 0 8px var(--g-glow); }
+    }
+    .qr-corner.tl { top: -4px; left: -4px; border-width: 2px 0 0 2px; }
+    .qr-corner.tr { top: -4px; right: -4px; border-width: 2px 2px 0 0; }
+    .qr-corner.bl { bottom: -4px; left: -4px; border-width: 0 0 2px 2px; }
+    .qr-corner.br { bottom: -4px; right: -4px; border-width: 0 2px 2px 0; }
+
+    /* Scan sweep inside QR box */
+    .qr-scan-line {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(to right, transparent, var(--g), transparent);
+      box-shadow: 0 0 8px var(--g);
+      animation: qr-sweep 2.4s ease-in-out infinite;
+      z-index: 5; pointer-events: none;
+      border-radius: 1px;
+    }
+    @keyframes qr-sweep {
+      0%   { top: 0%; opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+
+    .qr-inner {
+      width: 200px; height: 200px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid rgba(0,255,65,0.1);
+      border-radius: 3px;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+
+    #qr-img {
+      width: 180px; height: 180px;
+      display: none;
+      image-rendering: pixelated;
+      filter: invert(1) sepia(1) saturate(10) hue-rotate(95deg);
+    }
+
+    .qr-placeholder {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px; text-align: center;
+    }
+    .qr-placeholder-icon {
+      width: 60px; height: 60px; opacity: 0.15;
+    }
+    .qr-placeholder-text {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px; color: var(--muted); letter-spacing: 2px;
+    }
+
+    /* Loading spinner */
+    .qr-spinner {
+      display: none;
+      width: 36px; height: 36px;
+      border: 2px solid rgba(0,255,65,0.1);
+      border-top: 2px solid var(--g);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to{ transform:rotate(360deg); } }
+
+    /* STATUS ROW */
+    .status-row {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: 'Share Tech Mono', monospace; font-size: 10px;
+      color: var(--muted); letter-spacing: 1px;
+      margin-bottom: 16px;
+    }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--muted);
+    }
+    .status-dot.active { background: var(--g); box-shadow: 0 0 6px var(--g); animation: blink 1.2s steps(1) infinite; }
+    .status-dot.error  { background: var(--r); box-shadow: 0 0 6px var(--r); }
+
+    /* COUNTDOWN */
+    .countdown-wrap {
+      margin-bottom: 16px;
+    }
+    .countdown-label {
+      display: flex; justify-content: space-between;
+      font-family: 'Share Tech Mono', monospace; font-size: 9px;
+      color: var(--muted); letter-spacing: 2px; margin-bottom: 5px;
+    }
+    .countdown-track {
+      height: 2px; background: rgba(0,255,65,0.08); border-radius: 1px; overflow: hidden;
+    }
+    .countdown-fill {
+      height: 100%;
+      background: linear-gradient(to right, var(--g-dim), var(--g));
+      box-shadow: 0 0 6px var(--g);
+      width: 100%;
+      transition: width 1s linear;
+    }
+
+    /* ACTION BUTTONS */
+    .btn-row { display: flex; gap: 8px; }
+    .btn {
+      flex: 1; padding: 13px 16px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif; font-size: 13px;
+      font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase;
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: border-color 0.2s, color 0.2s, transform 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-line {
+      position: absolute; bottom: 0; left: 0;
+      height: 1px; width: 0%;
+      background: var(--g); box-shadow: 0 0 6px var(--g);
+      transition: width 0.3s ease;
+    }
+    .btn:hover { border-color: var(--g); color: var(--g); transform: translateY(-2px); }
+    .btn:hover .btn-line { width: 100%; }
+    .btn:active { transform: translateY(0); }
+    .btn-primary { border-color: rgba(0,255,65,0.35); background: rgba(0,255,65,0.06); color: var(--g); }
+    .btn-primary:hover { background: rgba(0,255,65,0.12); }
+    .btn:disabled { opacity: 0.35; pointer-events: none; }
+
+    /* STEPS */
+    .steps { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .step {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.3px;
+    }
+    .step-num {
+      font-family: 'Share Tech Mono', monospace; font-size: 10px;
+      color: var(--g); border: 1px solid rgba(0,255,65,0.25);
+      border-radius: 2px; min-width: 22px; height: 22px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+
+    /* MUSIC PLAYER */
+    .player-inner {
+      display: flex; align-items: center; gap: 16px;
+    }
+    .play-btn {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(0,255,65,0.08);
+      border: 1px solid rgba(0,255,65,0.3);
+      color: var(--g); font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .play-btn:hover { background: rgba(0,255,65,0.15); transform: scale(1.05); }
+    .player-info { flex: 1; min-width: 0; }
+    .player-track {
+      font-family: 'Rajdhani', sans-serif; font-size: 15px;
+      font-weight: 600; color: var(--text); letter-spacing: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .player-meta {
+      font-family: 'Share Tech Mono', monospace; font-size: 10px;
+      color: var(--muted); letter-spacing: 1px; margin-top: 2px;
+    }
+    .player-prog-wrap {
+      height: 2px; background: rgba(0,255,65,0.08);
+      border-radius: 1px; margin-top: 8px; overflow: hidden; cursor: pointer;
+    }
+    .player-prog {
+      height: 100%; width: 0%;
+      background: linear-gradient(to right, var(--g-dim), var(--g));
+      box-shadow: 0 0 6px var(--g);
+      transition: width 0.5s linear;
+    }
+    .player-time {
+      font-family: 'Share Tech Mono', monospace; font-size: 9px;
+      color: var(--muted); text-align: right; margin-top: 4px;
+    }
+
+    /* FOOTER */
+    footer {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      background: rgba(2,12,5,0.95);
+      border-top: 1px solid rgba(0,255,65,0.1);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 20px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px; color: var(--muted); letter-spacing: 1px;
+    }
+    .footer-brand { color: var(--g); font-weight: bold; }
+    .footer-ping { display: flex; align-items: center; gap: 6px; }
+    .ping-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--g); box-shadow: 0 0 4px var(--g); animation: blink 1.5s steps(1) infinite; }
+
+    @media(max-width:420px){
+      .btn-row { flex-direction: column; }
+      .qr-wrap { width: 200px; height: 200px; }
+      .qr-inner { width: 180px; height: 180px; }
+      #qr-img { width: 160px; height: 160px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-vignette"></div>
+  <div class="noise"></div>
+  <div class="scanline"></div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="hdr-logo">
+      <img src="https://files.catbox.moe/vcdwmp.jpg" class="hdr-logo-img" alt="DML-MD">
+      <div class="hdr-title">DML-MD</div>
+    </div>
+    <div class="hdr-right">
+      <div class="hdr-badge">
+        <div class="hdr-dot"></div>
+        <span id="battery-disp">BAT: --%</span>
+      </div>
+      <div class="hdr-badge" id="clock-disp">--:--:--</div>
+    </div>
+  </header>
+
+  <div class="wrapper">
+
+    <!-- BREADCRUMB -->
+    <div class="breadcrumb">
+      <a href="/">HOME</a> <span>▸</span> <span>QR_CODE</span>
+    </div>
+
+    <!-- QR PANEL -->
+    <div class="section-label">AUTH_METHOD &mdash; 01</div>
+    <div class="panel">
+      <div class="page-title">QR CODE</div>
+      <div class="page-sub">// SCAN WITH WHATSAPP TO LINK DEVICE //</div>
+
+      <!-- Status -->
+      <div class="status-row">
+        <div class="status-dot" id="status-dot"></div>
+        <span id="status-text">INITIALIZING...</span>
+      </div>
+
+      <!-- QR Display -->
+      <div class="qr-wrap">
+        <div class="qr-corner tl"></div>
+        <div class="qr-corner tr"></div>
+        <div class="qr-corner bl"></div>
+        <div class="qr-corner br"></div>
+        <div class="qr-inner">
+          <div class="qr-scan-line" id="qr-scan-line"></div>
+          <!-- Placeholder SVG icon -->
+          <div class="qr-placeholder" id="qr-placeholder">
+            <svg class="qr-placeholder-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="4" width="28" height="28" rx="2" stroke="#00ff41" stroke-width="3"/>
+              <rect x="12" y="12" width="12" height="12" fill="#00ff41" opacity="0.4"/>
+              <rect x="48" y="4" width="28" height="28" rx="2" stroke="#00ff41" stroke-width="3"/>
+              <rect x="56" y="12" width="12" height="12" fill="#00ff41" opacity="0.4"/>
+              <rect x="4" y="48" width="28" height="28" rx="2" stroke="#00ff41" stroke-width="3"/>
+              <rect x="12" y="56" width="12" height="12" fill="#00ff41" opacity="0.4"/>
+              <rect x="48" y="48" width="8" height="8" fill="#00ff41" opacity="0.4"/>
+              <rect x="60" y="48" width="8" height="8" fill="#00ff41" opacity="0.4"/>
+              <rect x="48" y="60" width="8" height="8" fill="#00ff41" opacity="0.4"/>
+              <rect x="60" y="60" width="8" height="8" fill="#00ff41" opacity="0.4"/>
+            </svg>
+            <div class="qr-placeholder-text">LOADING QR...</div>
+          </div>
+          <div class="qr-spinner" id="qr-spinner"></div>
+          <img id="qr-img" alt="QR Code" />
+        </div>
+      </div>
+
+      <!-- Countdown -->
+      <div class="countdown-wrap" id="countdown-wrap" style="display:none;">
+        <div class="countdown-label">
+          <span>QR EXPIRES IN</span>
+          <span id="countdown-val">60s</span>
+        </div>
+        <div class="countdown-track">
+          <div class="countdown-fill" id="countdown-fill"></div>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="btn-row">
+        <button class="btn btn-primary" id="refresh-btn" onclick="fetchQR()">
+          <span>⟳</span><span>REFRESH QR</span>
+          <div class="btn-line"></div>
+        </button>
+        <button class="btn" id="download-btn" onclick="downloadQR()" disabled>
+          <span>↓</span><span>SAVE QR</span>
+          <div class="btn-line"></div>
+        </button>
+      </div>
+
+      <!-- Steps -->
+      <div class="steps">
+        <div class="step"><div class="step-num">01</div><span>Open WhatsApp on your phone</span></div>
+        <div class="step"><div class="step-num">02</div><span>Go to Settings → Linked Devices → Link a Device</span></div>
+        <div class="step"><div class="step-num">03</div><span>Point your camera at the QR code to authenticate</span></div>
+      </div>
+    </div>
+
+    <!-- MUSIC PANEL -->
+    <div class="section-label">AMBIENT_AUDIO</div>
+    <div class="panel">
+      <div class="player-inner">
+        <button class="play-btn" id="play-btn" onclick="togglePlay()">&#9654;</button>
+        <div class="player-info">
+          <div class="player-track">Sword From The Stone</div>
+          <div class="player-meta">DML-MD &nbsp;▸&nbsp; VIBES COLLECTION</div>
+          <div class="player-prog-wrap" id="prog-wrap">
+            <div class="player-prog" id="player-prog"></div>
+          </div>
+          <div class="player-time" id="player-time">0:00 / --:--</div>
+        </div>
+      </div>
+      <audio id="audio1" src="https://files.catbox.moe/0qzj2n.mp3" loop></audio>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span><span class="footer-brand">DML</span> &copy; <span id="yr"></span></span>
+    <div class="footer-ping"><div class="ping-dot"></div><span>QR MODULE</span></div>
+    <span id="sys-time">--:--:--</span>
+  </footer>
+
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
+
+    // Clock
+    function tick() {
+      const t = new Date().toTimeString().slice(0, 8);
+      document.getElementById('sys-time').textContent = t;
+      document.getElementById('clock-disp').textContent = t;
+    }
+    setInterval(tick, 1000); tick();
+
+    // Battery
+    if (navigator.getBattery) {
+      navigator.getBattery().then(b => {
+        function updateBat() {
+          const pct = Math.round(b.level * 100);
+          document.getElementById('battery-disp').textContent = `BAT: ${pct}%`;
+        }
+        updateBat();
+        b.addEventListener('levelchange', updateBat);
+        b.addEventListener('chargingchange', updateBat);
+      });
+    }
+
+    // QR Logic
+    const qrImg        = document.getElementById('qr-img');
+    const qrPlaceholder= document.getElementById('qr-placeholder');
+    const qrSpinner    = document.getElementById('qr-spinner');
+    const qrScanLine   = document.getElementById('qr-scan-line');
+    const statusDot    = document.getElementById('status-dot');
+    const statusText   = document.getElementById('status-text');
+    const refreshBtn   = document.getElementById('refresh-btn');
+    const downloadBtn  = document.getElementById('download-btn');
+    const countdownWrap= document.getElementById('countdown-wrap');
+    const countdownVal = document.getElementById('countdown-val');
+    const countdownFill= document.getElementById('countdown-fill');
+
+    let countdownTimer = null;
+    let countdownSecs  = 60;
+
+    function setStatus(state, msg) {
+      statusDot.className = 'status-dot' + (state === 'active' ? ' active' : state === 'error' ? ' error' : '');
+      statusText.textContent = msg;
+    }
+
+    function startCountdown(seconds) {
+      clearInterval(countdownTimer);
+      countdownSecs = seconds;
+      countdownWrap.style.display = 'block';
+      countdownFill.style.width = '100%';
+      countdownVal.textContent = countdownSecs + 's';
+
+      countdownTimer = setInterval(() => {
+        countdownSecs--;
+        const pct = (countdownSecs / seconds) * 100;
+        countdownFill.style.width = pct + '%';
+        countdownVal.textContent = countdownSecs + 's';
+        if (countdownSecs <= 0) {
+          clearInterval(countdownTimer);
+          setStatus('error', 'QR EXPIRED — REFRESH REQUIRED');
+          qrImg.style.display = 'none';
+          qrPlaceholder.style.display = 'flex';
+          qrPlaceholder.querySelector('.qr-placeholder-text').textContent = 'QR EXPIRED';
+          downloadBtn.disabled = true;
+          countdownWrap.style.display = 'none';
+        }
+      }, 1000);
+    }
+
+    async function fetchQR() {
+      clearInterval(countdownTimer);
+      countdownWrap.style.display = 'none';
+      downloadBtn.disabled = true;
+      qrImg.style.display = 'none';
+      qrPlaceholder.style.display = 'none';
+      qrSpinner.style.display = 'block';
+      refreshBtn.disabled = true;
+      setStatus('', 'FETCHING QR CODE...');
+
+      try {
+        const res = await fetch('/qr');
+        if (!res.ok) throw new Error('Bad response');
+        const data = await res.json();
+
+        // Support both base64 string or { qr: "..." } formats
+        const qrData = data.qr || data.code || data;
+        if (typeof qrData === 'string' && qrData.length > 10) {
+          const src = qrData.startsWith('data:') ? qrData : `data:image/png;base64,${qrData}`;
+          qrImg.src = src;
+          qrImg.style.display = 'block';
+          qrSpinner.style.display = 'none';
+          setStatus('active', 'QR READY — SCAN NOW');
+          downloadBtn.disabled = false;
+          startCountdown(60);
+        } else {
+          throw new Error('No QR data');
+        }
+      } catch (err) {
+        qrSpinner.style.display = 'none';
+        qrPlaceholder.style.display = 'flex';
+        qrPlaceholder.querySelector('.qr-placeholder-text').textContent = 'FETCH FAILED';
+        setStatus('error', 'ERR: COULD NOT LOAD QR');
+      }
+      refreshBtn.disabled = false;
+    }
+
+    function downloadQR() {
+      if (!qrImg.src) return;
+      const a = document.createElement('a');
+      a.href = qrImg.src;
+      a.download = 'DML-MD-QR.png';
+      a.click();
+    }
+
+    // Auto-fetch on load
+    window.addEventListener('load', fetchQR);
+
+    // Mouse parallax
+    document.addEventListener('mousemove', e => {
+      const x = (e.clientX / window.innerWidth - 0.5) * 12;
+      const y = (e.clientY / window.innerHeight - 0.5) * 12;
+      document.querySelector('.bg-grid').style.transform = `translate(${x}px, ${y}px)`;
+    });
+
+    // Music Player
+    const audio    = document.getElementById('audio1');
+    const playBtn  = document.getElementById('play-btn');
+    const prog     = document.getElementById('player-prog');
+    const timeDisp = document.getElementById('player-time');
+
+    document.addEventListener('click', function init() {
+      audio.play().then(() => { playBtn.innerHTML = '&#9646;&#9646;'; }).catch(() => {});
+      document.removeEventListener('click', init);
+    }, { once: true });
+
+    function togglePlay() {
+      if (audio.paused) { audio.play(); playBtn.innerHTML = '&#9646;&#9646;'; }
+      else { audio.pause(); playBtn.innerHTML = '&#9654;'; }
+    }
+
+    function fmt(s) {
+      const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+      return `${m}:${sec.toString().padStart(2, '0')}`;
+    }
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      prog.style.width = (audio.currentTime / audio.duration * 100) + '%';
+      timeDisp.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`;
+    });
+
+    document.getElementById('prog-wrap').addEventListener('click', e => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      audio.currentTime = ((e.clientX - rect.left) / rect.width) * audio.duration;
+    });
+  </script>
+</body>
+</html>
