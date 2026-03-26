@@ -1,33 +1,26 @@
 const PastebinAPI = require('pastebin-js');
-const pastebin = new PastebinAPI('EMWTMkQAVfJa9kM-MRUrxd5Oku1U7pgL');
-const { makeid } = require('./id');
-const QRCode = require('qrcode');
-const express = require('express');
-const path = require('path');
-const fs = require('fs');
-let router = express.Router();
-const pino = require('pino');
+const pastebin    = new PastebinAPI('EMWTMkQAVfJa9kM-MRUrxd5Oku1U7pgL');
+const { makeid }  = require('./id');
+const QRCode      = require('qrcode');
+const express     = require('express');
+const fs          = require('fs');
+const pino        = require('pino');
+let   router      = express.Router();
 
 const {
     default: Dml_Pair,
     useMultiFileAuthState,
-    jidNormalizedUser,
     Browsers,
     delay,
     makeCacheableSignalKeyStore,
-    fetchLatestBaileysVersion
 } = require('@whiskeysockets/baileys');
 
 function removeFile(FilePath) {
     if (!fs.existsSync(FilePath)) return false;
-    fs.rmSync(FilePath, {
-        recursive: true,
-        force: true
-    });
+    fs.rmSync(FilePath, { recursive: true, force: true });
 }
 
-const { readFile } = require('node:fs/promises');
-
+// GET /qrcode — returns a raw PNG QR image (called by qr.html via fetch)
 router.get('/', async (req, res) => {
     const id = makeid();
     let responseSent = false;
@@ -47,12 +40,12 @@ router.get('/', async (req, res) => {
                 },
                 printQRInTerminal: false,
                 logger: pino({ level: 'silent' }).child({ level: 'silent' }),
-                browser: ["Ubuntu", "Chrome", "20.0.04"],
+                browser: ['Ubuntu', 'Chrome', '20.0.04'],
                 syncFullHistory: false,
                 connectTimeoutMs: 60000,
                 keepAliveIntervalMs: 30000,
                 generateHighQualityLinkPreview: true,
-                markOnlineOnConnect: false
+                markOnlineOnConnect: false,
             });
 
             Qr_Code_By_Dml_Pair.ev.on('creds.update', saveCreds);
@@ -61,13 +54,22 @@ router.get('/', async (req, res) => {
                 try {
                     const { connection, lastDisconnect, qr } = s;
 
+                    // ── Send QR image as PNG buffer ──────────────────────────
                     if (qr && !responseSent && !res.headersSent) {
-                        await res.end(await QRCode.toBuffer(qr));
+                        const qrBuffer = await QRCode.toBuffer(qr, {
+                            type: 'png',
+                            width: 400,
+                            margin: 2,
+                            color: { dark: '#00ff41', light: '#020c05' }, // green on dark
+                        });
+                        res.setHeader('Content-Type', 'image/png');
+                        res.setHeader('Cache-Control', 'no-store');
+                        res.end(qrBuffer);
                         responseSent = true;
                     }
 
+                    // ── Session opened ───────────────────────────────────────
                     if (connection === 'open') {
-
                         console.log(`✅ QR Code connected for session ${id}`);
 
                         const CONNECT_STYLE = `
@@ -77,8 +79,7 @@ router.get('/', async (req, res) => {
 │ 🟢  Status  : Connected       
 │ 🔐  Action  : Generating ID   
 │ ⏳  Wait    : Processing...   
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
-`;
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯`;
 
                         await Qr_Code_By_Dml_Pair.sendMessage(
                             Qr_Code_By_Dml_Pair.user.id,
@@ -87,10 +88,8 @@ router.get('/', async (req, res) => {
 
                         await delay(5000);
 
-                        let data = fs.readFileSync(__dirname + `/temp/${id}/creds.json`);
-
+                        let data   = fs.readFileSync(`${__dirname}/temp/${id}/creds.json`);
                         await delay(8000);
-
                         let b64data = Buffer.from(data).toString('base64');
 
                         let session = await Qr_Code_By_Dml_Pair.sendMessage(
@@ -105,8 +104,7 @@ router.get('/', async (req, res) => {
 │ 💪 Powered by Dml Tech        
 │ 👥 Connect & Chat Freely      
 │ 🚀 Building Future Automation 
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
-`;
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯`;
 
                         await Qr_Code_By_Dml_Pair.sendMessage(
                             Qr_Code_By_Dml_Pair.user.id,
@@ -118,14 +116,14 @@ router.get('/', async (req, res) => {
                         await Qr_Code_By_Dml_Pair.ws.close();
                         await removeFile('./temp/' + id);
 
+                    // ── Connection closed ────────────────────────────────────
                     } else if (connection === 'close') {
-
                         const statusCode = lastDisconnect?.error?.output?.statusCode;
 
                         if (statusCode === 401) {
-                            console.log(`⚠️ Logged out for session ${id}`);
+                            console.log(`⚠️  Logged out for session ${id}`);
                             await removeFile('./temp/' + id);
-                        } else if (statusCode !== 401) {
+                        } else {
                             console.log(`🔄 Reconnecting session ${id}...`);
                             await delay(5000);
                             DML_MD_QR_CODE();
@@ -142,14 +140,12 @@ router.get('/', async (req, res) => {
             await removeFile('./temp/' + id);
 
             if (!res.headersSent) {
-                await res.status(500).json({
-                    code: 'Service is Currently Unavailable. Please try again.'
-                });
+                res.status(500).json({ error: 'Service unavailable. Please try again.' });
             }
         }
     }
 
-    return await DML_MD_QR_CODE();
+    return DML_MD_QR_CODE();
 });
 
 module.exports = router;
