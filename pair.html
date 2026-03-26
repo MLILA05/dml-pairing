@@ -3,283 +3,528 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DML-MD Pairing Code</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <title>DML-MD · Pairing Code</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --gradient: linear-gradient(135deg, #00d4ff, #7e00ff);
-      --bg: #050010;
-      --glass: rgba(255, 255, 255, 0.05);
-      --text: #ffffff;
-      --muted: #bbbbbb;
-      --highlight: #00f6ff;
-      --radius: 18px;
-      --blur: 15px;
-      --glow: 0 0 18px rgba(0, 246, 255, 0.4);
-      --transition: all 0.35s ease;
+      --g: #00ff41;
+      --g-dim: #00b32c;
+      --g-glow: rgba(0,255,65,0.25);
+      --r: #ff2244;
+      --bg: #020c05;
+      --panel: rgba(0,255,65,0.04);
+      --border: rgba(0,255,65,0.18);
+      --text: #d4ffd6;
+      --muted: #4a7a50;
     }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: 'Segoe UI', sans-serif;
+      font-family: 'Rajdhani', sans-serif;
+      background: var(--bg);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
-      padding: 100px 20px;
-      background: var(--bg);
-      color: var(--text);
+      padding: 90px 16px 80px;
       overflow-x: hidden;
+      position: relative;
     }
 
-    /* Background animation */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(circle at 20% 30%, rgba(0,255,255,0.15), transparent 40%),
-                  radial-gradient(circle at 80% 70%, rgba(140,0,255,0.2), transparent 40%);
-      animation: pulse 10s infinite alternate;
-      z-index: -1;
+    /* BG layers */
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0,255,65,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,65,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      transition: transform 0.1s ease;
     }
-    @keyframes pulse {
-      from { transform: scale(1); }
-      to   { transform: scale(1.1); }
+    .bg-vignette {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 30%, #000 100%);
     }
+    .noise {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 200px 200px;
+    }
+    .scanline {
+      position: fixed; top: -4px; left: 0; right: 0; height: 4px;
+      z-index: 999; pointer-events: none;
+      background: linear-gradient(to bottom, transparent, rgba(0,255,65,0.08), transparent);
+      animation: scan 6s linear infinite;
+    }
+    @keyframes scan { 0%{ transform:translateY(0); } 100%{ transform:translateY(100vh); } }
 
-    /* Header */
-    .header {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 0.8rem 1.5rem;
-      background: var(--glass);
-      backdrop-filter: blur(var(--blur));
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-      z-index: 100;
+    /* HEADER */
+    header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; height: 62px;
+      background: rgba(2,12,5,0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
     }
-    .logo-container { display: flex; align-items: center; gap: 0.8rem; }
-    .logo-img {
-      height: 42px; width: 42px; border-radius: 50%;
-      border: 2px solid rgba(0,246,255,0.4);
-      box-shadow: var(--glow);
+    .hdr-logo { display: flex; align-items: center; gap: 12px; }
+    .hdr-logo-img {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 1px solid var(--border);
+      box-shadow: 0 0 10px var(--g-glow);
     }
-    .logo-text {
-      font-size: 1.4rem; font-weight: 700;
-      background: var(--gradient);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    .hdr-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 15px; font-weight: 900;
+      color: var(--g);
+      text-shadow: 0 0 8px var(--g-glow);
+      letter-spacing: 2px;
     }
+    .hdr-right { display: flex; align-items: center; gap: 12px; }
+    .hdr-badge {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px; color: var(--muted);
+      letter-spacing: 1px;
+      padding: 5px 10px;
+      border: 1px solid rgba(0,255,65,0.1);
+      border-radius: 2px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .hdr-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--g); box-shadow: 0 0 4px var(--g);
+      animation: blink 2s steps(1) infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
 
-    /* Battery */
-    .battery-container {
-      display: flex; align-items: center; gap: 0.5rem;
-      padding: 0.4rem 1rem; border-radius: 50px;
-      background: rgba(0,0,0,0.3); font-size: 0.9rem;
-      border: 1px solid rgba(255,255,255,0.1);
+    /* BREADCRUMB */
+    .breadcrumb {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px; color: var(--muted); letter-spacing: 2px;
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 6px;
     }
-    .battery-icon { color: var(--highlight); }
+    .breadcrumb a { color: var(--g); text-decoration: none; }
+    .breadcrumb a:hover { text-shadow: 0 0 6px var(--g); }
 
-    /* Card */
-    .card {
-      background: var(--glass);
-      backdrop-filter: blur(var(--blur));
-      border-radius: var(--radius);
-      padding: 2rem;
-      text-align: center;
-      margin-top: 2rem;
+    /* WRAPPER */
+    .wrapper {
+      position: relative; z-index: 10;
       width: 100%; max-width: 480px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-      border: 1px solid rgba(255,255,255,0.08);
-      transition: var(--transition);
+      animation: rise 0.5s ease-out forwards;
     }
-    .card:hover { transform: translateY(-5px); box-shadow: var(--glow); }
+    @keyframes rise { from{opacity:0;transform:translateY(16px);} to{opacity:1;transform:translateY(0);} }
 
-    .card h2 {
-      font-size: 1.8rem; margin-bottom: 0.8rem;
-      background: var(--gradient);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    /* SECTION LABEL */
+    .section-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px; letter-spacing: 3px;
+      color: var(--muted); text-transform: uppercase;
+      margin-bottom: 8px;
+      display: flex; align-items: center; gap: 8px;
     }
-    .card h5 { color: var(--muted); font-weight: normal; margin-bottom: 1rem; }
+    .section-label::after {
+      content: ''; flex: 1; height: 1px;
+      background: linear-gradient(to right, var(--border), transparent);
+    }
 
-    /* Input */
-    .input-container {
-      display: flex; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap;
+    /* PANEL */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 24px;
+      position: relative;
+      backdrop-filter: blur(4px);
+      margin-bottom: 14px;
     }
-    .input-container input {
-      flex: 1; padding: 0.9rem;
-      border-radius: var(--radius);
-      border: 1px solid rgba(255,255,255,0.15);
-      background: rgba(0,0,0,0.4);
-      color: var(--text); font-size: 1rem;
-    }
-    .input-container button {
-      padding: 0.9rem 1.5rem;
-      border-radius: var(--radius);
-      border: none; background: var(--gradient);
-      color: white; font-weight: 600; cursor: pointer;
-      transition: var(--transition);
-    }
-    .input-container button:hover { transform: scale(1.05); }
+    .panel::before { content:''; position:absolute; top:-1px; left:-1px; width:20px; height:20px; border-top:2px solid var(--g); border-left:2px solid var(--g); }
+    .panel::after  { content:''; position:absolute; bottom:-1px; right:-1px; width:20px; height:20px; border-bottom:2px solid var(--g); border-right:2px solid var(--g); }
 
-    /* Pairing result */
-    #pair-result {
-      margin-top: 1rem;
-      padding: 1rem;
-      border-radius: var(--radius);
-      background: rgba(0,0,0,0.4);
-      min-height: 55px; display: flex; align-items: center; justify-content: center;
-      font-size: 1.1rem;
+    /* PAGE TITLE */
+    .page-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(18px,5vw,24px); font-weight: 900;
+      color: var(--g);
+      text-shadow: 0 0 10px var(--g-glow);
+      letter-spacing: 3px;
+      margin-bottom: 4px;
+      animation: flicker 8s steps(1) infinite;
     }
-    #copy-code {
-      display: none; margin-top: 1rem;
-      border: 1px solid var(--highlight);
-      padding: 0.6rem 1.2rem;
-      border-radius: 50px;
-      background: transparent; color: var(--highlight);
-      font-weight: 600; cursor: pointer;
-      transition: var(--transition);
+    @keyframes flicker { 0%,94%,96%,100%{opacity:1;} 95%{opacity:0.8;} }
+    .page-sub {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px; color: var(--muted); letter-spacing: 2px;
+      margin-bottom: 20px;
     }
-    #copy-code:hover { background: rgba(0,246,255,0.15); }
 
-    /* Music Player */
-    .music-player {
-      margin-top: 2rem;
-      padding: 1.5rem;
-      border-radius: var(--radius);
-      background: var(--glass);
-      backdrop-filter: blur(var(--blur));
-      border: 1px solid rgba(255,255,255,0.1);
-      text-align: center;
+    /* INPUT ROW */
+    .input-row {
+      display: flex; gap: 8px; margin-bottom: 12px;
     }
-    .music-title { font-size: 1.2rem; font-weight: bold; margin: 0.3rem 0; }
-    .music-subtitle { color: var(--muted); font-size: 0.9rem; }
+    .input-wrap {
+      flex: 1; position: relative;
+    }
+    .input-prefix {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      font-family: 'Share Tech Mono', monospace; font-size: 11px;
+      color: var(--muted);
+    }
+    .input-wrap input {
+      width: 100%;
+      padding: 13px 12px 13px 36px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace; font-size: 13px;
+      letter-spacing: 1px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-wrap input::placeholder { color: var(--muted); }
+    .input-wrap input:focus {
+      border-color: var(--g);
+      box-shadow: 0 0 10px rgba(0,255,65,0.1);
+    }
+    /* Remove number arrows */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+    input[type=number] { -moz-appearance: textfield; }
 
-    .play-btn {
-      margin: 1rem auto;
-      width: 55px; height: 55px;
-      border-radius: 50%; border: none;
-      background: var(--gradient);
+    /* SUBMIT BTN */
+    .btn-submit {
+      padding: 13px 20px;
+      background: rgba(0,255,65,0.08);
+      border: 1px solid rgba(0,255,65,0.35);
+      border-radius: 3px;
+      color: var(--g);
+      font-family: 'Rajdhani', sans-serif; font-size: 13px;
+      font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      cursor: pointer; white-space: nowrap;
+      position: relative; overflow: hidden;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .btn-submit:hover { background: rgba(0,255,65,0.14); transform: translateY(-2px); }
+    .btn-submit:active { transform: translateY(0); }
+    .btn-submit.loading { pointer-events: none; opacity: 0.6; }
+
+    /* RESULT BOX */
+    .result-box {
+      min-height: 52px; padding: 14px;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid rgba(0,255,65,0.08);
+      border-radius: 3px;
       display: flex; align-items: center; justify-content: center;
-      cursor: pointer; transition: var(--transition);
+      font-family: 'Share Tech Mono', monospace; font-size: 13px;
+      letter-spacing: 1px;
+      transition: border-color 0.3s;
+      position: relative; overflow: hidden;
     }
-    .play-btn i { color: #fff; font-size: 1.5rem; }
-    .play-btn:hover { transform: scale(1.1); }
+    .result-box.has-code { border-color: rgba(0,255,65,0.3); }
+    .result-box.error    { border-color: rgba(255,34,68,0.3); }
 
-    .time-display { font-size: 0.9rem; color: var(--muted); margin-top: 0.5rem; }
+    .result-idle { color: var(--muted); font-size: 10px; letter-spacing: 2px; }
+    .result-wait { color: var(--g); animation: pulse-text 1s ease-in-out infinite alternate; }
+    @keyframes pulse-text { from{opacity:0.5;} to{opacity:1;} }
 
-    /* Responsive */
-    @media(max-width:600px) {
-      .input-container { flex-direction: column; }
-      .input-container button { width: 100%; }
+    .code-display { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .code-val { font-size: 22px; font-weight: 700; color: var(--g); letter-spacing: 4px; text-shadow: 0 0 12px var(--g-glow); }
+    .code-label { font-size: 9px; color: var(--muted); letter-spacing: 2px; display: block; margin-bottom: 2px; }
+
+    /* COPY BTN */
+    .btn-copy {
+      display: none; margin-top: 10px;
+      width: 100%; padding: 11px;
+      background: transparent;
+      border: 1px solid rgba(0,255,65,0.2);
+      border-radius: 3px;
+      color: var(--g); font-family: 'Rajdhani', sans-serif;
+      font-size: 12px; font-weight: 600; letter-spacing: 2px;
+      text-transform: uppercase; cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .btn-copy:hover { background: rgba(0,255,65,0.06); border-color: var(--g); }
+
+    /* STEPS */
+    .steps { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .step {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 13px; color: var(--muted); letter-spacing: 0.3px;
+    }
+    .step-num {
+      font-family: 'Share Tech Mono', monospace; font-size: 10px;
+      color: var(--g); border: 1px solid rgba(0,255,65,0.25);
+      border-radius: 2px; min-width: 22px; height: 22px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+
+    /* MUSIC PLAYER */
+    .player-inner {
+      display: flex; align-items: center; gap: 16px;
+    }
+    .play-btn {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(0,255,65,0.08);
+      border: 1px solid rgba(0,255,65,0.3);
+      color: var(--g); font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .play-btn:hover { background: rgba(0,255,65,0.15); transform: scale(1.05); }
+    .player-info { flex: 1; min-width: 0; }
+    .player-track {
+      font-family: 'Rajdhani', sans-serif; font-size: 15px;
+      font-weight: 600; color: var(--text); letter-spacing: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .player-meta {
+      font-family: 'Share Tech Mono', monospace; font-size: 10px;
+      color: var(--muted); letter-spacing: 1px; margin-top: 2px;
+    }
+    .player-prog-wrap {
+      height: 2px; background: rgba(0,255,65,0.08);
+      border-radius: 1px; margin-top: 8px; overflow: hidden; cursor: pointer;
+    }
+    .player-prog {
+      height: 100%; width: 0%;
+      background: linear-gradient(to right, var(--g-dim), var(--g));
+      box-shadow: 0 0 6px var(--g);
+      transition: width 0.5s linear;
+    }
+    .player-time {
+      font-family: 'Share Tech Mono', monospace; font-size: 9px;
+      color: var(--muted); text-align: right; margin-top: 4px;
+    }
+
+    /* FOOTER */
+    footer {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      background: rgba(2,12,5,0.95);
+      border-top: 1px solid rgba(0,255,65,0.1);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 20px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px; color: var(--muted); letter-spacing: 1px;
+    }
+    .footer-brand { color: var(--g); font-weight: bold; }
+    .footer-ping { display: flex; align-items: center; gap: 6px; }
+    .ping-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--g); box-shadow: 0 0 4px var(--g); animation: blink 1.5s steps(1) infinite; }
+
+    @media(max-width:420px){
+      .input-row { flex-direction: column; }
+      .btn-submit { width: 100%; }
     }
   </style>
 </head>
 <body>
-  <!-- Header -->
-  <header class="header">
-    <div class="logo-container">
-      <img src="https://files.catbox.moe/vcdwmp.jpg" class="logo-img">
-      <div class="logo-text">DML-MD</div>
+  <div class="bg-grid"></div>
+  <div class="bg-vignette"></div>
+  <div class="noise"></div>
+  <div class="scanline"></div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="hdr-logo">
+      <img src="https://files.catbox.moe/vcdwmp.jpg" class="hdr-logo-img" alt="DML-MD">
+      <div class="hdr-title">DML-MD</div>
     </div>
-    <div class="battery-container">
-      <i class="fas fa-battery-full battery-icon" id="battery-icon"></i>
-      <span id="battery-level">--%</span>
+    <div class="hdr-right">
+      <div class="hdr-badge">
+        <div class="hdr-dot"></div>
+        <span id="battery-disp">BAT: --%</span>
+      </div>
+      <div class="hdr-badge" id="clock-disp">--:--:--</div>
     </div>
   </header>
 
-  <!-- Pairing Code Card -->
-  <div class="card">
-    <h2>PAIRING CODE</h2>
-    <h5>Best WhatsApp Bot made by DML</h5>
-    <p>Enter your number with country code:</p>
+  <div class="wrapper">
 
-    <div class="input-container">
-      <input type="number" id="number" placeholder="2557********" required>
-      <button id="submit">SUBMIT</button>
+    <!-- BREADCRUMB -->
+    <div class="breadcrumb">
+      <a href="/">HOME</a> <span>▸</span> <span>PAIRING_CODE</span>
     </div>
 
-    <div id="pair-result"><p id="waiting-message" style="display:none;">Please wait...</p></div>
-    <button id="copy-code" onclick="copyCode()">COPY CODE</button>
+    <!-- PAIR PANEL -->
+    <div class="section-label">AUTH_METHOD &mdash; 02</div>
+    <div class="panel">
+      <div class="page-title">PAIRING CODE</div>
+      <div class="page-sub">// ENTER NUMBER TO GENERATE SESSION KEY //</div>
+
+      <div class="input-row">
+        <div class="input-wrap">
+          <span class="input-prefix">+</span>
+          <input type="number" id="number" placeholder="2557XXXXXXXX">
+        </div>
+        <button class="btn-submit" id="submit">SUBMIT</button>
+      </div>
+
+      <div class="result-box" id="pair-result">
+        <span class="result-idle">AWAITING INPUT...</span>
+      </div>
+      <button class="btn-copy" id="copy-code" onclick="copyCode()">⧉ COPY CODE</button>
+
+      <!-- Steps -->
+      <div class="steps">
+        <div class="step"><div class="step-num">01</div><span>Enter your WhatsApp number with country code</span></div>
+        <div class="step"><div class="step-num">02</div><span>Hit SUBMIT and wait for your session key</span></div>
+        <div class="step"><div class="step-num">03</div><span>Copy the code and paste in WhatsApp → Linked Devices → Link with Phone Number</span></div>
+      </div>
+    </div>
+
+    <!-- MUSIC PANEL -->
+    <div class="section-label">AMBIENT_AUDIO</div>
+    <div class="panel">
+      <div class="player-inner">
+        <button class="play-btn" id="play-btn" onclick="togglePlay()">&#9654;</button>
+        <div class="player-info">
+          <div class="player-track">Sword From The Stone</div>
+          <div class="player-meta">DML-MD &nbsp;▸&nbsp; VIBES COLLECTION</div>
+          <div class="player-prog-wrap" id="prog-wrap">
+            <div class="player-prog" id="player-prog"></div>
+          </div>
+          <div class="player-time" id="player-time">0:00 / --:--</div>
+        </div>
+      </div>
+      <audio id="audio1" src="https://files.catbox.moe/0qzj2n.mp3" loop></audio>
+    </div>
+
   </div>
 
-  <!-- Music Player -->
-  <div class="music-player">
-    <div class="music-title">DML-MD</div>
-    <div class="music-subtitle">Vibes</div>
-    <button class="play-btn" onclick="togglePlay()">
-      <i class="fas fa-pause" id="play-icon"></i>
-    </button>
-    <div class="time-display" id="time1">0:00</div>
-    <div class="music-subtitle">Now Playing: Sword From the stone</div>
-    <audio id="audio1" src="https://files.catbox.moe/0qzj2n.mp3" loop></audio>
-  </div>
+  <!-- FOOTER -->
+  <footer>
+    <span><span class="footer-brand">DML</span> &copy; <span id="yr"></span></span>
+    <div class="footer-ping"><div class="ping-dot"></div><span>PAIRING MODULE</span></div>
+    <span id="sys-time">--:--:--</span>
+  </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.0.0-alpha.1/axios.min.js"></script>
-<script>
-  const pairResult = document.getElementById("pair-result");
-  const submitBtn = document.getElementById("submit");
-  const numberInput = document.getElementById("number");
-  const copyCodeBtn = document.getElementById("copy-code");
-  const waitingMessage = document.getElementById("waiting-message");
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.0.0-alpha.1/axios.min.js"></script>
+  <script>
+    document.getElementById('yr').textContent = new Date().getFullYear();
 
-  // Copy code
-  async function copyCode() {
-    const code = pairResult.innerText.replace('CODE: ', '');
-    try {
-      await navigator.clipboard.writeText(code);
-      copyCodeBtn.innerText = "COPIED!";
-      setTimeout(()=> copyCodeBtn.innerText="COPY CODE",1500);
-    } catch(err){ console.error(err); }
-  }
-
-  // Submit handler
-  submitBtn.addEventListener("click", async (e)=>{
-    e.preventDefault();
-    if(!numberInput.value){ pairResult.innerHTML='<p style="color:var(--highlight)">Enter your WhatsApp number</p>'; return;}
-    const cleanNumber = numberInput.value.replace(/[^0-9]/g,"");
-    if(cleanNumber.length<11){ pairResult.innerHTML='<p style="color:#ff5555">Invalid Number</p>'; return;}
-    waitingMessage.style.display="block"; pairResult.innerHTML=""; copyCodeBtn.style.display="none";
-
-    try{
-      const {data}=await axios(`/code?number=${cleanNumber}`);
-      const code=data.code||"Unavailable";
-      pairResult.innerHTML=`<p style="color:var(--highlight);font-weight:bold;">CODE: <span style="color:white">${code}</span></p>`;
-      copyCodeBtn.style.display="inline-block"; waitingMessage.style.display="none";
-    }catch{ pairResult.innerHTML='<p style="color:#ff5555">Error getting code</p>'; waitingMessage.style.display="none"; }
-  });
-
-  // Music Player
-  const audio=document.getElementById('audio1');
-  const playIcon=document.getElementById('play-icon');
-  const timeDisplay=document.getElementById('time1');
-
-  document.addEventListener('click',function initAudio(){
-    audio.play().catch(()=>{});
-    document.removeEventListener('click',initAudio);
-  },{once:true});
-
-  function togglePlay(){
-    if(audio.paused){audio.play(); playIcon.className="fas fa-pause";}
-    else{audio.pause(); playIcon.className="fas fa-play";}
-  }
-  audio.addEventListener('timeupdate',()=>{
-    const m=Math.floor(audio.currentTime/60), s=Math.floor(audio.currentTime%60);
-    timeDisplay.textContent=`${m}:${s.toString().padStart(2,'0')}`;
-  });
-
-  // Battery
-  const batteryLevel=document.getElementById("battery-level"), batteryIcon=document.getElementById("battery-icon");
-  if(navigator.getBattery){ navigator.getBattery().then(b=>{
-    function updateUI(){
-      const pct=Math.round(b.level*100); batteryLevel.textContent=`${pct}%`;
-      let icon='fa-battery-quarter';
-      if(pct>80) icon='fa-battery-full'; else if(pct>60) icon='fa-battery-three-quarters';
-      else if(pct>40) icon='fa-battery-half';
-      batteryIcon.className=`fas ${icon}`; batteryIcon.style.color=b.charging?'#00ff00':'var(--highlight)';
+    // Clock
+    function tick() {
+      const t = new Date().toTimeString().slice(0, 8);
+      document.getElementById('sys-time').textContent = t;
+      document.getElementById('clock-disp').textContent = t;
     }
-    updateUI(); b.addEventListener('levelchange',updateUI); b.addEventListener('chargingchange',updateUI);
-  });}
-</script>
+    setInterval(tick, 1000); tick();
+
+    // Battery
+    if (navigator.getBattery) {
+      navigator.getBattery().then(b => {
+        function updateBat() {
+          const pct = Math.round(b.level * 100);
+          document.getElementById('battery-disp').textContent = `BAT: ${pct}%`;
+        }
+        updateBat();
+        b.addEventListener('levelchange', updateBat);
+        b.addEventListener('chargingchange', updateBat);
+      });
+    }
+
+    // Pair
+    const pairResult = document.getElementById('pair-result');
+    const submitBtn = document.getElementById('submit');
+    const copyBtn = document.getElementById('copy-code');
+
+    let currentCode = '';
+
+    async function copyCode() {
+      try {
+        await navigator.clipboard.writeText(currentCode);
+        copyBtn.textContent = '✓ COPIED!';
+        setTimeout(() => copyBtn.textContent = '⧉ COPY CODE', 1500);
+      } catch(e) {}
+    }
+
+    submitBtn.addEventListener('click', async () => {
+      const raw = document.getElementById('number').value;
+      const num = raw.replace(/\D/g, '');
+      if (!num) {
+        pairResult.className = 'result-box error';
+        pairResult.innerHTML = '<span style="color:var(--r);font-family:\'Share Tech Mono\',monospace;font-size:11px;letter-spacing:1px;">ERR: NO NUMBER PROVIDED</span>';
+        return;
+      }
+      if (num.length < 11) {
+        pairResult.className = 'result-box error';
+        pairResult.innerHTML = '<span style="color:var(--r);font-family:\'Share Tech Mono\',monospace;font-size:11px;letter-spacing:1px;">ERR: INVALID NUMBER LENGTH</span>';
+        return;
+      }
+      pairResult.className = 'result-box';
+      pairResult.innerHTML = '<span class="result-wait">⟳ &nbsp;GENERATING KEY...</span>';
+      copyBtn.style.display = 'none';
+      submitBtn.classList.add('loading');
+
+      try {
+        const { data } = await axios(`/code?number=${num}`);
+        const code = data.code || 'UNAVAILABLE';
+        currentCode = code;
+        pairResult.className = 'result-box has-code';
+        pairResult.innerHTML = `
+          <div class="code-display">
+            <div>
+              <span class="code-label">SESSION KEY</span>
+              <span class="code-val">${code}</span>
+            </div>
+          </div>`;
+        copyBtn.style.display = 'block';
+      } catch {
+        pairResult.className = 'result-box error';
+        pairResult.innerHTML = '<span style="color:var(--r);font-family:\'Share Tech Mono\',monospace;font-size:11px;letter-spacing:1px;">ERR: REQUEST FAILED — RETRY</span>';
+      }
+      submitBtn.classList.remove('loading');
+    });
+
+    // Music
+    const audio = document.getElementById('audio1');
+    const playBtn = document.getElementById('play-btn');
+    const prog = document.getElementById('player-prog');
+    const timeDisp = document.getElementById('player-time');
+    let playing = false;
+
+    document.addEventListener('click', function init() {
+      audio.play().then(() => { playing = true; playBtn.innerHTML = '&#9646;&#9646;'; })
+        .catch(() => {});
+      document.removeEventListener('click', init);
+    }, { once: true });
+
+    function togglePlay() {
+      if (audio.paused) {
+        audio.play(); playing = true; playBtn.innerHTML = '&#9646;&#9646;';
+      } else {
+        audio.pause(); playing = false; playBtn.innerHTML = '&#9654;';
+      }
+    }
+
+    function fmt(s) {
+      const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+      return `${m}:${sec.toString().padStart(2, '0')}`;
+    }
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      const pct = (audio.currentTime / audio.duration) * 100;
+      prog.style.width = pct + '%';
+      timeDisp.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`;
+    });
+
+    // Seekable progress bar
+    document.getElementById('prog-wrap').addEventListener('click', e => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = (e.clientX - rect.left) / rect.width;
+      audio.currentTime = ratio * audio.duration;
+    });
+
+    // Parallax grid
+    document.addEventListener('mousemove', e => {
+      const x = (e.clientX / window.innerWidth - 0.5) * 12;
+      const y = (e.clientY / window.innerHeight - 0.5) * 12;
+      document.querySelector('.bg-grid').style.transform = `translate(${x}px, ${y}px)`;
+    });
+  </script>
 </body>
 </html>
