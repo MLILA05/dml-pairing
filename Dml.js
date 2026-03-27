@@ -13,7 +13,7 @@ app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
 // ── Static HTML pages ──────────────────────────────────────────────
-app.get('/', (req, res) => res.sendFile(__path + '/main.html'));
+app.get('/', (req, res) => res.sendFile(__path + '/index.html'));
 app.get('/pair', (req, res) => res.sendFile(__path + '/pair.html'));
 app.get('/qr',   (req, res) => res.sendFile(__path + '/qr.html'));
 
