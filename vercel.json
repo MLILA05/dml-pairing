@@ -1,6 +1,10 @@
 {
+  "version": 2,
   "routes": [
-    { "src": "/qr", "dest": "/index.html" },
-    { "src": "/pair", "dest": "/index.html" }
+    { "src": "^/$", "dest": "/index.html" },
+    { "src": "^/qr$", "dest": "/qr.html" },
+    { "src": "^/pair$", "dest": "/pair.html" },
+    { "src": "^/qrcode$", "dest": "/qr.js" },
+    { "src": "^/code$", "dest": "/pair.js" }
   ]
 }
