@@ -1,0 +1,6 @@
+{
+  "routes": [
+    { "src": "/qr", "dest": "/index.html" },
+    { "src": "/pair", "dest": "/index.html" }
+  ]
+}
