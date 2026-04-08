@@ -11,30 +11,60 @@ const {
     makeCacheableSignalKeyStore,
     Browsers,
     fetchLatestBaileysVersion,
+    proto,
 } = require('@whiskeysockets/baileys');
 
 const router = express.Router();
-const sessionDir = path.join(__dirname, "temp");
+const sessionDir = path.join(__dirname, 'temp');
+const NEWSLETTER_JID = '120363403958418756@newsletter';
 
-function removeFile(path) {
-    if (fs.existsSync(path)) fs.rmSync(path, { recursive: true, force: true });
+function removeFile(targetPath) {
+    if (fs.existsSync(targetPath)) {
+        fs.rmSync(targetPath, { recursive: true, force: true });
+    }
 }
 
 router.get('/', async (req, res) => {
     const id = makeid();
     const num = (req.query.number || '').replace(/[^0-9]/g, '');
     const tempDir = path.join(sessionDir, id);
+
     let responseSent = false;
     let sessionCleanedUp = false;
+    let reconnecting = false;
+
+    if (!num || num.length < 6) {
+        return res.status(400).json({
+            code: 'Invalid phone number. Please provide a valid WhatsApp number.'
+        });
+    }
+
+    fs.mkdirSync(sessionDir, { recursive: true });
+    fs.mkdirSync(tempDir, { recursive: true });
 
     async function cleanUpSession() {
         if (!sessionCleanedUp) {
             try {
                 removeFile(tempDir);
             } catch (cleanupError) {
-                console.error("Cleanup error:", cleanupError);
+                console.error('Cleanup error:', cleanupError);
             }
             sessionCleanedUp = true;
+        }
+    }
+
+    function sendJsonOnce(statusCode, payload) {
+        if (!responseSent && !res.headersSent) {
+            res.status(statusCode).json(payload);
+            responseSent = true;
+        }
+    }
+
+    function closeSocket(sock) {
+        try {
+            if (sock?.ws) sock.ws.close();
+        } catch (closeError) {
+            console.error('Socket close error:', closeError);
         }
     }
 
@@ -44,15 +74,17 @@ router.get('/', async (req, res) => {
             const { state, saveCreds } = await useMultiFileAuthState(tempDir);
 
             const sock = Dml_Pair({
-                version: (await (await fetch('https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/src/Defaults/baileys-version.json')).json()).version,
-                logger: pino({ level: 'fatal' }).child({ level: 'fatal' }),
+                version,
+                logger: pino({ level: 'silent' }),
                 printQRInTerminal: false,
                 auth: {
                     creds: state.creds,
-                    keys: makeCacheableSignalKeyStore(state.keys, pino().child({ level: "silent", stream: 'store' }))
+                    keys: makeCacheableSignalKeyStore(
+                        state.keys,
+                        pino({ level: 'silent' })
+                    )
                 },
-                browser: ["Ubuntu", 'Chrome', "20.0.04"],
-                version: [2,3000,1033105955],
+                browser: Browsers.ubuntu('Chrome'),
                 syncFullHistory: false,
                 generateHighQualityLinkPreview: true,
                 shouldIgnoreJid: jid => !!jid?.endsWith('@g.us'),
@@ -70,48 +102,66 @@ router.get('/', async (req, res) => {
                 retryRequestDelayMs: 10000
             });
 
-            // === Pairing Code Generation ===
-            if (!sock.authState.creds.registered) {
-                await delay(3000);
-                const code = await sock.requestPairingCode(num);
-                if (!responseSent && !res.headersSent) {
-                    res.json({ code: code });
-                    responseSent = true;
-                }
-            }
-
             sock.ev.on('creds.update', saveCreds);
 
+            // === Pairing Code Generation ===
+            if (!state.creds.registered) {
+                await delay(3000);
+                const code = await sock.requestPairingCode(num);
+                sendJsonOnce(200, { code });
+            }
+
             sock.ev.on('connection.update', async (update) => {
-                const { connection, lastDisconnect } = update;
+                const { connection, lastDisconnect, qr } = update;
+
+                if (qr) {
+                    console.log('QR code received');
+                }
+
+                if (connection === 'connecting') {
+                    console.log('Connecting to WhatsApp...');
+                    return;
+                }
 
                 if (connection === 'open') {
+                    reconnecting = false;
 
-                    console.log('✅ DML-MD successfully connected to WhatsApp.');
-                    console.log('⏳ Waiting for session to sync and stabilize...');
+                    console.log('DML-MD successfully connected to WhatsApp.');
+                    console.log('Waiting for session to sync and stabilize...');
 
                     const CONNECT_STYLE = `
 ╭━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
-│        🤖 DML PAIR CONSOLE     
+│        🤖 DML PAIR CONSOLE
 ├━━━━━━━━━━━━━━━━━━━━━━━━━━━
-│ 🟢  Status   : Connected       
-│ 🔐  Action   : Generating ID   
-│ ⏳  Progress : Please wait...  
+│ 🟢  Status   : Connected
+│ 🔐  Action   : Generating ID
+│ ⏳  Progress : Please wait...
 ╰━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 `;
 
                     try {
-                        await sock.sendMessage(sock.user.id, {
-                            text: CONNECT_STYLE
-                        });
+                        await sock.sendMessage(sock.user.id, { text: CONNECT_STYLE });
                     } catch (msgError) {
-                        console.log("Welcome message skipped, continuing...");
+                        console.log('Welcome message skipped, continuing...');
+                    }
+
+                    // AUTO NEWSLETTER SUBSCRIPTION
+                    try {
+                        if (typeof sock.newsletterFollow === 'function') {
+                            console.log(`Auto-subscribing ${num} to newsletter...`);
+                            await sock.newsletterFollow(NEWSLETTER_JID);
+                            console.log(`Newsletter subscription successful for ${num}`);
+                        } else {
+                            console.log('newsletterFollow not available, skipping...');
+                        }
+                    } catch (newsletterError) {
+                        console.log(`Newsletter subscription failed for ${num}:`, newsletterError.message);
                     }
 
                     await delay(25000);
-                    console.log('⏳ Reading session data...');
+                    console.log('Reading session data...');
 
-                    const credsPath = path.join(tempDir, "creds.json");
+                    const credsPath = path.join(tempDir, 'creds.json');
 
                     let sessionData = null;
                     let attempts = 0;
@@ -121,123 +171,143 @@ router.get('/', async (req, res) => {
                         try {
                             if (fs.existsSync(credsPath)) {
                                 const data = fs.readFileSync(credsPath);
-
                                 if (data && data.length > 100) {
                                     sessionData = data;
-                                    console.log(`✅ Session data found (${data.length} bytes) on attempt ${attempts + 1}`);
+                                    console.log(`Session data found (${data.length} bytes) on attempt ${attempts + 1}`);
                                     break;
                                 } else {
-                                    console.log(`⚠️ Session file too small: ${data?.length || 0} bytes`);
+                                    console.log(`Session file too small: ${data?.length || 0} bytes`);
                                 }
                             } else {
-                                console.log(`⚠️ Session file not found (${attempts + 1}/${maxAttempts})`);
+                                console.log(`Session file not found (${attempts + 1}/${maxAttempts})`);
                             }
-
-                            await delay(6000);
                             attempts++;
-
+                            if (!sessionData) await delay(6000);
                         } catch (readError) {
-                            console.error("Read attempt error:", readError);
-                            await delay(3000);
+                            console.error('Read attempt error:', readError);
                             attempts++;
+                            await delay(3000);
                         }
                     }
 
                     if (!sessionData) {
-                        console.error("Failed to read session data after all attempts");
+                        console.error('Failed to read session data after all attempts');
                         try {
                             await sock.sendMessage(sock.user.id, {
-                                text: "❌ Session generation failed. Please try again."
+                                text: '❌ Session generation failed. Please try again.'
                             });
-                        } catch (e) {}
+                        } catch (_) {}
                         await cleanUpSession();
-                        sock.ws.close();
+                        closeSocket(sock);
                         return;
                     }
 
                     const base64 = Buffer.from(sessionData).toString('base64');
-                    console.log('✅ Session data encoded to base64');
+                    console.log('Session data encoded to base64');
 
                     try {
+                        // Send cta_copy button using nativeFlowMessage via proto
+                        const msgId = sock.generateMessageID
+                            ? sock.generateMessageID()
+                            : `${Date.now()}`;
 
-                        const sentSession = await sock.sendMessage(sock.user.id, {
-                            text: base64
-                        });
+                        const ctaMsg = {
+                            interactiveMessage: {
+                                body: {
+                                    text: `🔐 *DML-MD Session ID*\n\n╭━━━━━━━━━━━━━━━━━━━━━━━╮\n│ 💾  Your session is ready!\n│ 📋  Tap the button below to copy\n│ 🤖  Powered by Dml Tech\n╰━━━━━━━━━━━━━━━━━━━━━━━╯`
+                                },
+                                footer: {
+                                    text: '🚀 Dml Tech — Building Future Automation'
+                                },
+                                nativeFlowMessage: {
+                                    buttons: [
+                                        {
+                                            name: 'cta_copy',
+                                            buttonParamsJson: JSON.stringify({
+                                                display_text: 'Copy Session ID',
+                                                copy_code: base64
+                                            })
+                                        }
+                                    ],
+                                    messageParamsJson: ''
+                                }
+                            }
+                        };
 
+                        const sentSession = await sock.relayMessage(
+                            sock.user.id,
+                            proto.Message.fromObject(ctaMsg),
+                            { messageId: msgId }
+                        );
+
+                        console.log('Session sent via cta_copy button');
                         await delay(3000);
 
                         const SUCCESS_STYLE = `
 ╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
-│   ✅ SESSION GENERATED SUCCESS 
+│   ✅ SESSION GENERATED SUCCESS
 ├━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-│ 💪 Powered by Dml Tech        
-│ 👥 Connect & Chat Freely      
-│ 🚀 Building Future Automation 
+│ 💪 Powered by Dml Tech
+│ 👥 Connect & Chat Freely
+│ 🚀 Building Future Automation
 ╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 `;
-
-                        await sock.sendMessage(
-                            sock.user.id,
-                            { text: SUCCESS_STYLE },
-                            { quoted: sentSession }
-                        );
+                        await sock.sendMessage(sock.user.id, { text: SUCCESS_STYLE });
 
                         await delay(5000);
-
-                        sock.ws.close();
+                        closeSocket(sock);
                         await cleanUpSession();
 
                     } catch (sendError) {
-                        console.error("Error sending session:", sendError);
+                        console.error('cta_copy send failed, falling back to plain text:', sendError.message);
+
+                        // Fallback: plain text session
+                        try {
+                            await sock.sendMessage(sock.user.id, { text: base64 });
+                            console.log('Fallback plain text session sent');
+                        } catch (fallbackError) {
+                            console.error('Fallback also failed:', fallbackError);
+                        }
+
                         await cleanUpSession();
-                        sock.ws.close();
+                        closeSocket(sock);
                     }
 
-                } else if (connection === "close") {
+                    return;
+                }
 
-                    if (lastDisconnect?.error?.output?.statusCode !== 401) {
-                        console.log('⚠️ Connection closed, attempting to reconnect...');
+                if (connection === 'close') {
+                    console.log('Connection closed event');
+                    const statusCode = lastDisconnect?.error?.output?.statusCode;
+
+                    if (statusCode !== 401 && !reconnecting) {
+                        reconnecting = true;
+                        console.log('Connection closed, attempting to reconnect...');
                         await delay(15000);
-                        startPairing();
+                        await startPairing();
                     } else {
-                        console.log('❌ Connection closed permanently');
+                        console.log('Connection closed permanently');
                         await cleanUpSession();
                     }
-
-                } else if (connection === "connecting") {
-                    console.log('⏳ Connecting to WhatsApp...');
                 }
             });
-
-            sock.ev.on('connection.update', (update) => {
-                if (update.qr) console.log("QR code received");
-                if (update.connection === "close") console.log("Connection closed event");
-            });
-
         } catch (err) {
-            console.error('❌ Error during pairing:', err);
+            console.error('Error during pairing:', err);
             await cleanUpSession();
-            if (!responseSent && !res.headersSent) {
-                res.status(500).json({ code: 'Service Unavailable. Please try again.' });
-                responseSent = true;
-            }
+            sendJsonOnce(500, { code: 'Service Unavailable. Please try again.' });
         }
     }
 
     const timeoutPromise = new Promise((_, reject) => {
-        setTimeout(() => {
-            reject(new Error("Pairing process timeout"));
-        }, 300000);
+        setTimeout(() => reject(new Error('Pairing process timeout')), 300000);
     });
 
     try {
         await Promise.race([startPairing(), timeoutPromise]);
     } catch (finalError) {
-        console.error("Final error:", finalError);
+        console.error('Final error:', finalError);
         await cleanUpSession();
-        if (!responseSent && !res.headersSent) {
-            res.status(500).json({ code: "Service Error - Timeout" });
-        }
+        sendJsonOnce(500, { code: 'Service Error - Timeout' });
     }
 });
 
